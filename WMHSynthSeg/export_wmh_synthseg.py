@@ -27,6 +27,7 @@ Under review. Preprint available at: https://arxiv.org/abs/2312.05119
     parser.add_argument("m", help="Model path")
     parser.add_argument("i", help="Input sample image for tracing.")
     parser.add_argument("o", help="Output model name in onnx format")
+    parser.add_argument("--half", default=False,action="store_true",help="Model path")
     
     args = parser.parse_args()
 
@@ -65,9 +66,16 @@ Under review. Preprint available at: https://arxiv.org/abs/2312.05119
         # Model
         model = UNet3D(in_channels, out_channels, final_sigmoid=False, f_maps=f_maps, layer_order=layer_order,
                        num_groups=num_groups, num_levels=num_levels, is_segmentation=False, is3d=True).to(device)
-        checkpoint = torch.load(model_file, map_location=device)
+        
+        with torch.serialization.safe_globals([np.core.multiarray.scalar]):
+            checkpoint = torch.load(model_file, map_location=device, weights_only=False)
+
         model.load_state_dict(checkpoint['model_state_dict'])
         model.eval()
+
+        if args.half:
+            model=model.half()
+            print("Model converted to half precision.")
 
         input_file = input_path
         image, aff, minc_volume = MRIread(input_file)
@@ -104,10 +112,15 @@ Under review. Preprint available at: https://arxiv.org/abs/2312.05119
             upscaled_padded[:image_torch.shape[0], :image_torch.shape[1], :image_torch.shape[2]] = image_torch
             aff_upscaled = aff2.copy()
             print(f"{upscaled_padded.shape=}")
+            if args.half:
+                upscaled_padded = upscaled_padded.half()
 
             onnx_path = output_path #+'.onnx'
 
             if True: # export using torch.onnx.export and then convert to OpenVINO
+                #export_options = torch.onnx.ExportOptions(dynamic_shapes=True)
+                from torch.export import Dim
+
                 torch.onnx.export(
                     model,
                     upscaled_padded[None, None, ...],
@@ -117,8 +130,14 @@ Under review. Preprint available at: https://arxiv.org/abs/2312.05119
                     verbose=False,
                     input_names=['scan'], 
                     output_names=['seg'],
-                    dynamic_axes={'scan':{0:'batch', 2:'x', 3:'y', 4:'z'}, 
-                                  'seg': {0:'batch', 2:'x', 3:'y', 4:'z'}},
+                    # dynamic_axes={'scan':{0:'batch', 2:'x', 3:'y', 4:'z'}, 
+                    #               'seg': {0:'batch', 2:'x', 3:'y', 4:'z'}},
+                    dynamic_shapes={
+                        'x': {0: Dim("batch", min=1, max=8), 2: Dim("x", min=32, max=320), 3: Dim("y", min=32, max=320), 4: Dim("z", min=32, max=320)}, 
+                        #'seg':  {0: Dim("batch", min=1, max=8), 2: Dim("x", min=32, max=320), 3: Dim("y", min=32, max=320), 4: Dim("z", min=32, max=320)}
+                    },
+                    #export_options=export_options,
+                    dynamo=True
                     )
             else: # export using torch.onnx.dynamo_export
                 export_options = torch.onnx.ExportOptions(dynamic_shapes=True)
