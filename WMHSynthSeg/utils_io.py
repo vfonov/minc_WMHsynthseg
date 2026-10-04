@@ -20,7 +20,7 @@ except ImportError:
 
 ###############################3
 
-def MRIwrite(volume, aff, filename, dtype=None, history=None):
+def MRIwrite(volume, aff, filename, dtype=None, history=None, ref_fname=None):
 
     if dtype is not None:
         volume = volume.astype(dtype=dtype)
@@ -31,11 +31,13 @@ def MRIwrite(volume, aff, filename, dtype=None, history=None):
     if filename.endswith('.mnc'):
         assert have_minc_io, 'Need minc2_simple to write .mnc files'
         _volume=volume.transpose([2,1,0]).copy()
-        minc.io.save_minc_volume(filename, _volume,  aff=aff, history=history, dtype=dtype)
+        minc.io.save_minc_volume(filename, _volume,  aff=aff, ref_fname=ref_fname, history=history, dtype=dtype)
     else:
         assert have_nibabel, 'Need nibabel to write .nii files'
         header = nib.Nifti1Header()
         nifty = nib.Nifti1Image(volume, aff, header)
+        if history is not None:
+            nifty.header['descrip'] = history
 
         nib.save(nifty, filename)
 

@@ -1,5 +1,18 @@
 # MINC version of WMHsynthseg
 
+## PyTorch runner with the apply_seg_onnx command line
+
+`WMHSynthSeg/apply_wmh_synthseg.py` runs the same fixed pipeline as `minc_wmh_synthseg.py --trim`
+(MINC on its own grid; NIfTI aligned to RAS and resampled to 1 mm; x/max; centre trim to multiples of 32;
+whole volume + flip-X TTA; FreeSurfer label values) with the run-time options of `apply_seg_onnx`:
+
+    python WMHSynthSeg/apply_wmh_synthseg.py [--model WMH-SynthSeg_v10_231110.pth] [--model_prefix DIR/] in.mnc out.mnc
+    python WMHSynthSeg/apply_wmh_synthseg.py --li inputs.txt --lo outputs.txt --measure volumes.csv [--recover] [--progress]
+
+Other options: `--bi/--bo`, `--cpu`, `--device_id`, `-T`, `--use_tf32` (off by default; the legacy script uses
+the torch default, on), `-F prefix` (class probabilities), `--crash`, `-q`. A whole T1 (160x256x256) needs
+about 30 GB of GPU memory.
+
 
 # Original readme for WMHsynthseg is below:
 # mri_WMHsynthseg
