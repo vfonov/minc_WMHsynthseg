@@ -54,8 +54,8 @@ def hdr_to_affine(hdr):
 
 """Convert affine matrix into minc file dimension description"""
 def affine_to_dims(aff, shape):
-    # convert to minc2 sampling format
-    start, step, dir_cos = decompose(aff)
+    # convert to minc2 sampling format (np.asarray: numpy >= 2.5 no longer converts 1x1 np.matrix to scalars)
+    start, step, dir_cos = decompose(np.asarray(aff))
     if len(shape) == 3: # this is a 3D volume
         dims=[
                 minc2_dim(id=i+1, length=shape[2-i], start=start[i], step=step[i], have_dir_cos=True, dir_cos=dir_cos[i,0:3]) for i in range(3)
